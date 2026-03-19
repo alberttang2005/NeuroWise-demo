@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NeuroWise — Split Reality Demo</title>
+<style>
+  /* ── Reset & Base ──────────────────────────────────── */
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+  :root {
+    --left-bg: #F0F4F8;
+    --right-bg-calm: #E8F0FE;
+    --right-bg-stress: #FEE8E8;
+    --bridge-blue: #4472C4;
+    --bridge-warm: #E8913A;
+    --interpreter: #4A9EFF;
+    --coach: #10B981;
+    --text-dark: #1E293B;
+    --text-muted: #64748B;
+    --user-bubble: #DBEAFE;
+    --alex-bubble: #F1F5F9;
+    --orb-calm: #6EA8FE;
+    --orb-stress: #E8913A;
+  }
+
+  html, body {
+    width: 100vw; height: 100vh; overflow: hidden;
+    font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    color: var(--text-dark);
+    background: #0F172A;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /* ── Layout Grid ───────────────────────────────────── */
+  .layout {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: 1fr 8px 1fr;
+    width: 100vw; height: 100vh;
+  }
+
+  /* ── Title Bar ─────────────────────────────────────── */
+  .title-bar {
+    grid-column: 1 / -1;
+    background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    padding: 18px 0 24px;
+    z-index: 10;
+  }
+  .title-bar h1 {
+    font-size: 1.5rem; font-weight: 800; letter-spacing: -0.01em;
+    background: linear-gradient(135deg, #fff 0%, #94A3B8 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .title-bar h1 svg {
+    width: 22px; height: 22px; vertical-align: -3px; margin-right: 6px;
+    display: inline;
+  }
+  .title-bar::after {
+    content: '';
+    position: absolute; bottom: 0; left: 0; right: 0; height: 3px;
+    background: linear-gradient(90deg,
+      var(--interpreter) 0%, var(--bridge-blue) 35%,
+      var(--bridge-warm) 65%, var(--coach) 100%);
+  }
+
+  .half-label {
+    position: absolute; bottom: 8px; font-size: .65rem;
+    text-transform: uppercase; letter-spacing: .18em; opacity: .4;
+    font-weight: 700; color: #94A3B8;
+  }
+  .half-label.left  { left: 25%; transform: translateX(-50%); }
+  .half-label.right { right: 25%; transform: translateX(50%); }
+
+  /* Scenario badge */
+  .scenario-badge {
+    position: absolute; right: 28px; top: 50%; transform: translateY(-50%);
+    font-size: .65rem; font-weight: 600; letter-spacing: .06em;
+    color: rgba(255,255,255,.5);
+    background: rgba(255,255,255,.08);
+    padding: 5px 14px; border-radius: 20px;
+    border: 1px solid rgba(255,255,255,.1);
+  }
+  .scenario-badge .dot {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: #4AFF9E; margin-right: 8px;
+    animation: badgePulse 2s ease-in-out infinite;
+    vertical-align: middle;
+  }
+  @keyframes badgePulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .4; }
+  }
+
+  /* Scenario info badge (clickable) */
+  .scenario-info-badge {
+    position: absolute; left: 28px; top: 50%; transform: translateY(-50%);
+    font-size: .65rem; font-weight: 600; letter-spacing: .06em;
+    color: rgba(255,255,255,.6);
+    background: rgba(255,255,255,.08);
+    padding: 5px 14px; border-radius: 20px;
+    border: 1px solid rgba(255,255,255,.12);
+    cursor: pointer;
+    transition: background .25s, color .25s, border-color .25s;
+    display: flex; align-items: center; gap: 7px;
+    z-index: 11;
+  }
+  .scenario-info-badge:hover {
+    background: rgba(255,255,255,.15);
+    color: rgba(255,255,255,.85);
+    border-color: rgba(255,255,255,.25);
+  }
+  .scenario-info-badge svg {
+    width: 13px; height: 13px; flex-shrink: 0;
+  }
+
+  /* ── Scenario Overlay ────────────────────────────────── */
+  .scenario-overlay {
+    position: fixed; inset: 0; z-index: 1000;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(15, 23, 42, .82);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    opacity: 0;
+    animation: overlayFadeIn .6s ease forwards;
+    transition: opacity .45s ease;
+  }
+  .scenario-overlay.hiding {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .scenario-overlay.hidden {
+    display: none;
+  }
+
+  @keyframes overlayFadeIn {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+
+  .scenario-card {
+    background: rgba(30, 41, 59, .75);
+    backdrop-filter: blur(24px) saturate(1.4);
+    -webkit-backdrop-filter: blur(24px) saturate(1.4);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 24px;
+    padding: 40px 44px 36px;
+    max-width: 560px;
+    width: 90%;
+    text-align: center;
+    color: #fff;
+    box-shadow: 0 25px 80px rgba(0,0,0,.5), 0 0 60px rgba(68,114,196,.12);
+    transform: scale(.92) translateY(16px);
+    animation: cardPopIn .5s .15s cubic-bezier(.175,.885,.32,1.15) forwards;
+  }
+
+  @keyframes cardPopIn {
+    from { transform: scale(.92) translateY(16px); opacity: 0; }
+    to   { transform: scale(1) translateY(0); opacity: 1; }
+  }
+
+  .scenario-card h2 {
+    font-size: 1.45rem; font-weight: 800; letter-spacing: -.01em;
+    margin-bottom: 24px;
+    background: linear-gradient(135deg, #fff 0%, #94A3B8 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .scenario-card .scenario-img {
+    width: 100%; max-width: 460px;
+    border-radius: 14px;
+    margin: 0 auto 24px;
+    display: block;
+    box-shadow: 0 8px 32px rgba(0,0,0,.35);
+    border: 1px solid rgba(255,255,255,.08);
+  }
+
+  .scenario-card .scenario-desc {
+    font-size: .92rem; line-height: 1.7;
+    color: rgba(255,255,255,.72);
+    margin-bottom: 30px;
+    max-width: 440px;
+    margin-left: auto; margin-right: auto;
+  }
+
+  .scenario-card .begin-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 14px 36px;
+    border: none; border-radius: 28px;
+    font-family: inherit; font-size: .92rem; font-weight: 700;
+    letter-spacing: .02em;
+    color: #fff; cursor: pointer;
+    background: linear-gradient(135deg, var(--bridge-blue) 0%, var(--bridge-warm) 100%);
+    box-shadow: 0 4px 20px rgba(68,114,196,.35), 0 0 40px rgba(232,145,58,.12);
+    transition: transform .2s, box-shadow .2s;
+  }
+  .scenario-card .begin-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 28px rgba(68,114,196,.45), 0 0 50px rgba(232,145,58,.18);
+  }
+  .scenario-card .begin-btn:active {
+    transform: translateY(0);
+  }
+  .scenario-card .begin-btn svg {
+    width: 16px; height: 16px;
+  }
+
+  /* ── Left Half ─────────────────────────────────────── */
+  .left-half {
+    background: var(--left-bg);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* Section header inside left half */
+  .section-header {
+    padding: 16px 24px 12px;
+    border-bottom: 1px solid #E2E8F0;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .section-header .icon {
+    width: 32px; height: 32px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--bridge-blue), #6B8DD6);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; flex-shrink: 0;
+  }
+  .section-header .icon svg { width: 18px; height: 18px; }
+  .section-header .label {
+    font-size: .78rem; font-weight: 700; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: .08em;
+  }
+
+  .chat-area {
+    flex: 1; overflow-y: auto; padding: 20px 24px 16px;
+    display: flex; flex-direction: column; gap: 16px;
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 transparent;
+  }
+
+  .msg {
+    max-width: 80%;
+    padding: 14px 20px;
+    border-radius: 20px;
+    font-size: .9rem; line-height: 1.6;
+    opacity: 0;
+    transform: translateY(20px);
+    animation: msgIn .6s cubic-bezier(.175,.885,.32,1.1) forwards;
+    animation-play-state: paused;
+    position: relative;
+    letter-spacing: -.005em;
+  }
+  .msg.show { animation-play-state: running; }
+
+  .msg.user {
+    align-self: flex-end;
+    background: var(--user-bubble);
+    border-bottom-right-radius: 6px;
+    color: #1E3A5F;
+    box-shadow: 0 2px 8px rgba(59,130,246,.1);
+  }
+  .msg.alex {
+    align-self: flex-start;
+    background: var(--alex-bubble);
+    border-bottom-left-radius: 6px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.04);
+  }
+  .msg .sender {
+    font-size: .65rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .1em; margin-bottom: 5px;
+  }
+  .msg.user .sender { color: #3B82F6; }
+  .msg.alex .sender { color: #64748B; }
+
+  @keyframes msgIn {
+    0%   { opacity: 0; transform: translateY(20px) scale(.97); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .input-bar {
+    padding: 14px 20px;
+    background: #fff;
+    border-top: 1px solid #E2E8F0;
+    display: flex; gap: 12px; align-items: center;
+  }
+  .input-bar input {
+    flex: 1; border: 2px solid #E2E8F0; border-radius: 28px;
+    padding: 12px 22px; font-size: .88rem; background: #F8FAFC;
+    color: #94A3B8; outline: none;
+    font-family: inherit; transition: border-color .3s;
+  }
+  .input-bar button {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--bridge-blue), #6B8DD6);
+    border: none; color: #fff;
+    cursor: default; display: flex;
+    align-items: center; justify-content: center; opacity: .35;
+    box-shadow: 0 2px 8px rgba(68,114,196,.25);
+  }
+  .input-bar button svg { width: 18px; height: 18px; }
+
+  /* ── Bridge (center divider) ───────────────────────── */
+  .bridge {
+    grid-row: 2; grid-column: 2;
+    position: relative;
+    background: linear-gradient(180deg, var(--bridge-blue) 0%, var(--bridge-warm) 100%);
+    z-index: 5;
+    overflow: visible;
+  }
+  .bridge::before {
+    content: '';
+    position: absolute; top: -2px; bottom: -2px; left: -12px; right: -12px;
+    background: linear-gradient(180deg,
+      rgba(68,114,196,.3) 0%,
+      rgba(232,145,58,.2) 100%);
+    filter: blur(16px);
+    z-index: -1;
+    border-radius: 4px;
+  }
+  .bridge::after {
+    content: '';
+    position: absolute; top: 0; bottom: 0; left: -1px; right: -1px;
+    background: linear-gradient(180deg,
+      rgba(255,255,255,.15) 0%,
+      rgba(255,255,255,.05) 50%,
+      rgba(255,255,255,.15) 100%);
+  }
+
+  .bridge-pulse {
+    position: absolute;
+    left: 50%; transform: translateX(-50%);
+    width: 16px; height: 16px; border-radius: 50%;
+    background: radial-gradient(circle, #fff 0%, var(--interpreter) 60%, transparent 100%);
+    box-shadow: 0 0 24px 8px rgba(74,158,255,.6), 0 0 48px 12px rgba(74,158,255,.3);
+    opacity: 0;
+    z-index: 6;
+  }
+  .bridge-pulse.run {
+    animation: pulseTravel 1.4s cubic-bezier(.4,0,.2,1) forwards;
+  }
+  .bridge-pulse.coach-pulse {
+    background: radial-gradient(circle, #fff 0%, var(--coach) 60%, transparent 100%);
+    box-shadow: 0 0 24px 8px rgba(16,185,129,.6), 0 0 48px 12px rgba(16,185,129,.3);
+  }
+  /* Pulse trail */
+  .bridge-pulse::after {
+    content: '';
+    position: absolute; left: 50%; top: 50%;
+    width: 4px; height: 60px;
+    transform: translate(-50%, 0);
+    background: linear-gradient(180deg, transparent 0%, rgba(74,158,255,.5) 30%, transparent 100%);
+    border-radius: 4px;
+    opacity: .6;
+  }
+  .bridge-pulse.coach-pulse::after {
+    background: linear-gradient(180deg, transparent 0%, rgba(16,185,129,.5) 30%, transparent 100%);
+  }
+
+  @keyframes pulseTravel {
+    0%   { top: 80%; opacity: 0; transform: translateX(-50%) scale(.5); }
+    10%  { opacity: 1; transform: translateX(-50%) scale(1.1); }
+    50%  { opacity: 1; transform: translateX(-50%) scale(1); }
+    90%  { opacity: .8; transform: translateX(-50%) scale(.9); }
+    100% { top: 8%; opacity: 0; transform: translateX(-50%) scale(.3); }
+  }
+
+  /* ── Right Half ────────────────────────────────────── */
+  .right-half {
+    position: relative;
+    background: var(--right-bg-calm);
+    display: flex; flex-direction: column; align-items: center;
+    overflow: hidden;
+    transition: background 2.5s ease;
+    padding: 0;
+  }
+  .right-half.stressed {
+    background: var(--right-bg-stress);
+  }
+
+  /* Right section header */
+  .right-header {
+    width: 100%; padding: 16px 24px 12px;
+    border-bottom: 1px solid rgba(0,0,0,.06);
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(255,255,255,.3);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    z-index: 3;
+  }
+  .right-header .icon {
+    width: 32px; height: 32px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--bridge-warm), #D4782A);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; flex-shrink: 0;
+  }
+  .right-header .icon svg { width: 18px; height: 18px; }
+  .right-header .label {
+    font-size: .78rem; font-weight: 700; color: var(--text-muted);
+    text-transform: uppercase; letter-spacing: .08em;
+  }
+
+  .right-content {
+    flex: 1; width: 100%; display: flex; flex-direction: column;
+    align-items: center; padding: 20px 24px 16px;
+    overflow-y: auto; z-index: 2; position: relative;
+    scrollbar-width: thin; scrollbar-color: #CBD5E1 transparent;
+  }
+
+  /* Particle Canvas */
+  #particleCanvas {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* ── Stress Orb ────────────────────────────────────── */
+  .orb-container {
+    position: relative; z-index: 2;
+    display: flex; flex-direction: column; align-items: center;
+    flex-shrink: 0;
+    margin-bottom: 6px;
+  }
+
+  .orb-wrapper {
+    position: relative;
+    width: 180px; height: 180px;
+  }
+
+  /* Outer halo */
+  .orb-halo {
+    position: absolute; inset: -30px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(110,168,254,.15) 30%, transparent 70%);
+    animation: haloBreath 4s ease-in-out infinite;
+    transition: background 2s ease;
+  }
+  .stressed .orb-halo {
+    background: radial-gradient(circle, rgba(232,145,58,.2) 30%, transparent 70%);
+    animation: haloBreathStressed 1.8s ease-in-out infinite;
+  }
+  @keyframes haloBreath {
+    0%, 100% { transform: scale(1); opacity: .7; }
+    50%      { transform: scale(1.15); opacity: 1; }
+  }
+  @keyframes haloBreathStressed {
+    0%, 100% { transform: scale(1); opacity: .8; }
+    50%      { transform: scale(1.25); opacity: 1; }
+  }
+
+  /* Sonar rings */
+  .orb-ring {
+    position: absolute; inset: -15px; border-radius: 50%;
+    border: 1.5px solid rgba(110, 168, 254, .2);
+    animation: sonarPulse 4.5s ease-out infinite;
+    opacity: 0;
+  }
+  .orb-ring:nth-child(2) { animation-delay: 1.5s; }
+  .orb-ring:nth-child(3) { animation-delay: 3s; }
+
+  .stressed .orb-ring {
+    border-color: rgba(232, 145, 58, .3);
+    animation-duration: 2.2s;
+  }
+  .stressed .orb-ring:nth-child(2) { animation-delay: .73s; }
+  .stressed .orb-ring:nth-child(3) { animation-delay: 1.46s; }
+
+  @keyframes sonarPulse {
+    0%   { transform: scale(.9); opacity: .5; }
+    100% { transform: scale(1.8); opacity: 0; }
+  }
+
+  /* The orb itself */
+  .orb {
+    width: 180px; height: 180px; border-radius: 50%;
+    position: relative;
+    background:
+      radial-gradient(circle at 30% 28%, rgba(255,255,255,.5) 0%, transparent 40%),
+      radial-gradient(circle at 70% 72%, rgba(110,168,254,.35) 0%, transparent 40%),
+      radial-gradient(circle at 50% 50%, #6EA8FE 0%, #4B8BF5 45%, #2A5FAA 100%);
+    box-shadow:
+      0 0 50px 12px rgba(110,168,254,.35),
+      0 0 100px 35px rgba(110,168,254,.12),
+      inset 0 0 30px rgba(255,255,255,.2),
+      inset 0 -20px 40px rgba(42,95,170,.3);
+    animation: orbBreathe 3.5s ease-in-out infinite;
+    transition: background 2s ease, box-shadow 2s ease;
+  }
+  /* Glass highlight */
+  .orb::before {
+    content: '';
+    position: absolute; top: 8%; left: 15%; width: 55%; height: 40%;
+    border-radius: 50%;
+    background: linear-gradient(180deg, rgba(255,255,255,.45) 0%, transparent 100%);
+  }
+  /* Rim light */
+  .orb::after {
+    content: '';
+    position: absolute; inset: -2px; border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,.15);
+    background: transparent;
+  }
+
+  @keyframes orbBreathe {
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.04); }
+  }
+
+  /* Stressed orb */
+  .stressed .orb {
+    background:
+      radial-gradient(circle at 30% 28%, rgba(255,255,255,.35) 0%, transparent 40%),
+      radial-gradient(circle at 70% 72%, rgba(255,180,80,.4) 0%, transparent 40%),
+      radial-gradient(circle at 50% 50%, #F5A623 0%, #E8913A 45%, #C4692A 100%);
+    box-shadow:
+      0 0 60px 18px rgba(232,145,58,.45),
+      0 0 120px 45px rgba(232,145,58,.15),
+      inset 0 0 30px rgba(255,200,100,.2),
+      inset 0 -20px 40px rgba(196,105,42,.3);
+    animation: orbBreatheStressed 1.6s ease-in-out infinite;
+  }
+
+  @keyframes orbBreatheStressed {
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.08); }
+  }
+
+  /* Stress ripple effect on transition */
+  .orb-ripple {
+    position: absolute; inset: 0; border-radius: 50%;
+    border: 2px solid rgba(232,145,58,.5);
+    opacity: 0; pointer-events: none;
+  }
+  .orb-ripple.fire {
+    animation: rippleBurst .8s ease-out forwards;
+  }
+  .orb-ripple.fire:nth-child(2) { animation-delay: .15s; }
+  .orb-ripple.fire:nth-child(3) { animation-delay: .3s; }
+  @keyframes rippleBurst {
+    0%   { transform: scale(1); opacity: .7; }
+    100% { transform: scale(2.2); opacity: 0; }
+  }
+
+  .orb-label {
+    margin-top: 14px; text-align: center; z-index: 2; position: relative;
+  }
+  .orb-pct {
+    font-size: 2.4rem; font-weight: 900; letter-spacing: -.03em;
+    font-variant-numeric: tabular-nums;
+    color: var(--orb-calm);
+    transition: color 2s ease;
+    text-shadow: 0 2px 12px rgba(110,168,254,.3);
+  }
+  .stressed .orb-pct {
+    color: var(--orb-stress);
+    text-shadow: 0 2px 12px rgba(232,145,58,.3);
+  }
+
+  .orb-status {
+    font-size: .75rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .14em; color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* ── Agent Cards ───────────────────────────────────── */
+  .agents-area {
+    width: 100%; z-index: 2; position: relative;
+    display: flex; flex-direction: column; gap: 14px;
+    margin-top: 6px;
+  }
+
+  .agent-card {
+    background: rgba(255,255,255,.55);
+    backdrop-filter: blur(20px) saturate(1.5);
+    -webkit-backdrop-filter: blur(20px) saturate(1.5);
+    border-radius: 18px;
+    padding: 18px 20px;
+    position: relative;
+    opacity: 0;
+    transform: translateY(28px) scale(.95);
+    transition: opacity .7s cubic-bezier(.175,.885,.32,1.1),
+                transform .7s cubic-bezier(.175,.885,.32,1.1),
+                box-shadow .4s ease;
+    border: 1.5px solid transparent;
+  }
+  .agent-card.show {
+    opacity: 1; transform: translateY(0) scale(1);
+  }
+
+  /* Thought-bubble tail */
+  .agent-card::before {
+    content: '';
+    position: absolute; top: -8px; left: 36px;
+    width: 16px; height: 16px;
+    background: inherit;
+    border: inherit;
+    border-radius: 4px;
+    transform: rotate(45deg);
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+
+  .agent-card.interpreter {
+    border-color: rgba(74,158,255,.3);
+    box-shadow: 0 4px 20px rgba(74,158,255,.1), 0 1px 3px rgba(0,0,0,.04);
+  }
+  .agent-card.interpreter.show {
+    animation: cardGlowBlue 2s ease-in-out 1;
+  }
+  @keyframes cardGlowBlue {
+    0%, 100% { box-shadow: 0 4px 20px rgba(74,158,255,.1), 0 1px 3px rgba(0,0,0,.04); }
+    50%      { box-shadow: 0 4px 30px rgba(74,158,255,.25), 0 0 40px rgba(74,158,255,.1); }
+  }
+
+  .agent-card.coach {
+    border-color: rgba(16,185,129,.3);
+    box-shadow: 0 4px 20px rgba(16,185,129,.1), 0 1px 3px rgba(0,0,0,.04);
+  }
+  .agent-card.coach.show {
+    animation: cardGlowGreen 2s ease-in-out 1;
+  }
+  @keyframes cardGlowGreen {
+    0%, 100% { box-shadow: 0 4px 20px rgba(16,185,129,.1), 0 1px 3px rgba(0,0,0,.04); }
+    50%      { box-shadow: 0 4px 30px rgba(16,185,129,.25), 0 0 40px rgba(16,185,129,.1); }
+  }
+
+  .agent-header {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 12px;
+  }
+  .agent-icon {
+    display: flex; align-items: center; justify-content: center;
+  }
+  .agent-icon svg { width: 18px; height: 18px; }
+  .agent-title {
+    font-size: .7rem; font-weight: 800; text-transform: uppercase;
+    letter-spacing: .15em;
+  }
+  .agent-card.interpreter .agent-title { color: var(--interpreter); }
+  .agent-card.coach .agent-title { color: var(--coach); }
+
+  /* Active indicator dot */
+  .agent-active-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    margin-left: auto;
+    opacity: 0;
+    transition: opacity .4s;
+  }
+  .agent-card.show .agent-active-dot {
+    opacity: 1; animation: dotPulse 1.5s ease-in-out infinite;
+  }
+  .agent-card.interpreter .agent-active-dot { background: var(--interpreter); box-shadow: 0 0 8px var(--interpreter); }
+  .agent-card.coach .agent-active-dot { background: var(--coach); box-shadow: 0 0 8px var(--coach); }
+  @keyframes dotPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .4; }
+  }
+
+  .agent-body {
+    font-size: .82rem; line-height: 1.65; color: #334155;
+  }
+  .agent-body strong { font-weight: 700; }
+  .agent-body .label { font-weight: 700; display: inline; }
+  .agent-body .label.thought  { color: #2563EB; }
+  .agent-body .label.insight  { color: #1D4ED8; }
+  .agent-body .label.suggest  { color: var(--coach); }
+
+  .agent-body p { margin-bottom: 8px; }
+  .agent-body p:last-child { margin-bottom: 0; }
+
+  /* Separator between thought and insight */
+  .agent-body .divider {
+    width: 100%; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(0,0,0,.08), transparent);
+    margin: 10px 0;
+  }
+
+  /* ── Footer ────────────────────────────────────────── */
+  .footer {
+    grid-column: 1 / -1;
+    background: #0F172A;
+    color: rgba(255,255,255,.35);
+    font-size: .65rem; font-weight: 600;
+    display: flex; align-items: center; justify-content: center;
+    padding: 10px 0;
+    position: relative;
+    z-index: 10;
+    gap: 20px;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+  }
+  .footer-bridge {
+    width: 50px; height: 2px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--bridge-blue), var(--bridge-warm));
+    position: relative; overflow: hidden;
+  }
+  .footer-bridge::after {
+    content: '';
+    position: absolute; top: -1px; left: -40%; width: 40%; height: 4px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.65), transparent);
+    animation: footerGlide 3s ease-in-out infinite;
+  }
+  @keyframes footerGlide {
+    0%   { left: -40%; }
+    100% { left: 100%; }
+  }
+
+  /* ── Utility ───────────────────────────────────────── */
+  .chat-area::-webkit-scrollbar,
+  .right-content::-webkit-scrollbar { width: 4px; }
+  .chat-area::-webkit-scrollbar-thumb,
+  .right-content::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+  .chat-area::-webkit-scrollbar-track,
+  .right-content::-webkit-scrollbar-track { background: transparent; }
+
+  /* ── Placeholder state for agent cards ──────────────── */
+  .agent-placeholder {
+    font-size: .78rem; color: #94A3B8; font-style: italic;
+    text-align: center; padding: 8px 0;
+    opacity: 1; transition: opacity .3s;
+  }
+  .agent-card.show .agent-placeholder { display: none; }
+  .agent-card:not(.show) .agent-body { display: none; }
+  .agent-card:not(.show) .agent-active-dot { display: none; }
+</style>
+</head>
+<body>
+
+<!-- SCENARIO OVERLAY -->
+<div class="scenario-overlay" id="scenarioOverlay">
+  <div class="scenario-card">
+    <h2>Friday Pizza Night &mdash; Disrupted</h2>
+    <img class="scenario-img" src="FridayPizzaNightDisrupted.png" alt="Alex sitting on the couch while someone arrives home with Thai food bags">
+    <p class="scenario-desc">Every Friday, Alex looks forward to pizza night &mdash; it's a comforting routine. Tonight, the pizza place was closed, and plans have changed. How will you help Alex navigate this unexpected disruption?</p>
+    <button class="begin-btn" id="beginDemoBtn">
+      Begin Demo
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+    </button>
+  </div>
+</div>
+
+<div class="layout">
+
+  <!-- TITLE BAR -->
+  <header class="title-bar">
+    <div class="scenario-info-badge" id="scenarioBadge" title="View scenario">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      Scenario
+    </div>
+    <span class="half-label left">Your Conversation</span>
+    <h1><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a7 7 0 0 0-7 7c0 2.38 1.19 4.47 3 5.74V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.26c1.81-1.27 3-3.36 3-5.74a7 7 0 0 0-7-7Z"/><path d="M9 21h6"/><path d="M10 17v-2.5"/><path d="M14 17v-2.5"/><path d="M12 2v3"/><path d="M8 8.5c0-1 .5-2 2-2.5"/></svg> NeuroWise &mdash; Bridging the Empathy Gap</h1>
+    <span class="half-label right">Alex's Inner World</span>
+    <div class="scenario-badge">
+      <span class="dot"></span>LIVE DEMO
+    </div>
+  </header>
+
+  <!-- LEFT HALF -->
+  <section class="left-half" aria-label="Your Conversation">
+    <div class="section-header">
+      <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+      <div class="label">Conversation with Alex</div>
+    </div>
+    <div class="chat-area" id="chatArea">
+      <div class="msg user" id="msg1">
+        <div class="sender">You</div>
+        Hey! I'm home. So about dinner tonight... Tony's was closed for repairs, but I picked up Thai food &mdash; Pad Thai and curry!
+      </div>
+      <div class="msg alex" id="msg2">
+        <div class="sender">Alex</div>
+        What? No pizza? But it's Friday... we always have pizza on Fridays. I've been thinking about it all day.
+      </div>
+      <div class="msg user" id="msg3">
+        <div class="sender">You</div>
+        I know, I'm sorry about that. But the Thai food is really good &mdash; I think you'll love it!
+      </div>
+      <div class="msg alex" id="msg4">
+        <div class="sender">Alex</div>
+        My stomach feels tight just thinking about it. The smell is so strong... it's not pizza. I can't look at it right now.
+      </div>
+    </div>
+    <div class="input-bar">
+      <input type="text" placeholder="Type a message to Alex..." disabled>
+      <button disabled aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
+    </div>
+  </section>
+
+  <!-- BRIDGE -->
+  <div class="bridge" aria-hidden="true">
+    <div class="bridge-pulse" id="bridgePulse1"></div>
+    <div class="bridge-pulse coach-pulse" id="bridgePulse2"></div>
+  </div>
+
+  <!-- RIGHT HALF -->
+  <section class="right-half" id="rightHalf" aria-label="Alex's Inner World">
+    <canvas id="particleCanvas"></canvas>
+
+    <div class="right-header">
+      <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg></div>
+      <div class="label">Alex's Inner World</div>
+    </div>
+
+    <div class="right-content">
+      <!-- Stress Orb -->
+      <div class="orb-container">
+        <div class="orb-wrapper">
+          <div class="orb-halo"></div>
+          <div class="orb-ring"></div>
+          <div class="orb-ring"></div>
+          <div class="orb-ring"></div>
+          <div class="orb" id="stressOrb">
+            <div class="orb-ripple" id="ripple1"></div>
+            <div class="orb-ripple" id="ripple2"></div>
+            <div class="orb-ripple" id="ripple3"></div>
+          </div>
+        </div>
+        <div class="orb-label">
+          <div class="orb-pct" id="orbPct">25%</div>
+          <div class="orb-status" id="orbStatus">Low Stress</div>
+        </div>
+      </div>
+
+      <!-- Agent Cards -->
+      <div class="agents-area">
+        <div class="agent-card interpreter" id="interpreterCard">
+          <div class="agent-header">
+            <span class="agent-icon"><svg viewBox="0 0 24 24" fill="none" stroke="var(--interpreter)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+            <span class="agent-title">Interpreter</span>
+            <span class="agent-active-dot"></span>
+          </div>
+          <div class="agent-placeholder">Analyzing Alex's perspective...</div>
+          <div class="agent-body">
+            <p><strong class="label thought">Alex's Thought:</strong> &lsquo;My whole body was ready for pizza. This isn't just about the food &mdash; my Friday routine feels broken.&rsquo;</p>
+            <div class="divider"></div>
+            <p><strong class="label insight">Insight:</strong> Alex's distress is rooted in the unexpected disruption to a deeply held routine, not a simple food preference.</p>
+          </div>
+        </div>
+
+        <div class="agent-card coach" id="coachCard">
+          <div class="agent-header">
+            <span class="agent-icon"><svg viewBox="0 0 24 24" fill="none" stroke="var(--coach)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 1 7 7c0 2.38-1.19 4.47-3 5.74V17H8v-2.26C6.19 13.47 5 11.38 5 9a7 7 0 0 1 7-7Z"/></svg></span>
+            <span class="agent-title">Coach</span>
+            <span class="agent-active-dot"></span>
+          </div>
+          <div class="agent-placeholder">Preparing suggestions...</div>
+          <div class="agent-body">
+            <p><strong class="label suggest">Suggestion:</strong> The smell may be intensifying the stress. Try saying:</p>
+            <p><em>&lsquo;I understand this is overwhelming. How about I put the curry in the kitchen so the smell isn't so strong while we talk?&rsquo;</em></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <span>NeuroWise</span>
+    <span class="footer-bridge"></span>
+    <span>Bridging Two Worlds</span>
+    <span class="footer-bridge"></span>
+    <span>CHI 2026</span>
+  </footer>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ── References ────────────────────────────────────── */
+  const msgs = ['msg1','msg2','msg3','msg4'].map(id => document.getElementById(id));
+  const rightHalf     = document.getElementById('rightHalf');
+  const orbPct        = document.getElementById('orbPct');
+  const orbStatus     = document.getElementById('orbStatus');
+  const interpreterCard = document.getElementById('interpreterCard');
+  const coachCard     = document.getElementById('coachCard');
+  const bridgePulse1  = document.getElementById('bridgePulse1');
+  const bridgePulse2  = document.getElementById('bridgePulse2');
+  const canvas        = document.getElementById('particleCanvas');
+  const ctx           = canvas.getContext('2d');
+
+  /* ── Particle System ───────────────────────────────── */
+  let particles = [];
+  let isStressed = false;
+  let stressT = 0; // 0 = calm, 1 = stressed
+
+  function resizeCanvas() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    canvas.width  = rect.width  * devicePixelRatio;
+    canvas.height = rect.height * devicePixelRatio;
+    canvas.style.width  = rect.width  + 'px';
+    canvas.style.height = rect.height + 'px';
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  const COUNT_CALM = 35;
+  const COUNT_STRESS = 80;
+
+  function makeParticle(stressed) {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const speed = stressed ? 1.8 : 0.35;
+    return {
+      x: Math.random() * rect.width,
+      y: Math.random() * rect.height,
+      vx: (Math.random() - .5) * speed,
+      vy: (Math.random() - .5) * speed,
+      r:  Math.random() * (stressed ? 3 : 2) + .8,
+      a:  Math.random() * .25 + .08,
+    };
+  }
+
+  for (let i = 0; i < COUNT_CALM; i++) particles.push(makeParticle(false));
+
+  function lerp3(a, b, t) {
+    return [
+      Math.round(a[0] + (b[0] - a[0]) * t),
+      Math.round(a[1] + (b[1] - a[1]) * t),
+      Math.round(a[2] + (b[2] - a[2]) * t),
+    ];
+  }
+
+  const cCol = [110, 168, 254];
+  const sCol = [232, 145, 58];
+  const CONNECT_DIST = 100;
+
+  function tickParticles() {
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const w = rect.width, h = rect.height;
+    ctx.clearRect(0, 0, w, h);
+
+    // Adjust count
+    const target = isStressed ? COUNT_STRESS : COUNT_CALM;
+    while (particles.length < target) particles.push(makeParticle(isStressed));
+    if (particles.length > target + 4) particles.splice(target);
+
+    const col = lerp3(cCol, sCol, stressT);
+    const sMul = 1 + stressT * 4;
+
+    // Update & draw
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      p.x += p.vx * sMul;
+      p.y += p.vy * sMul;
+      if (p.x < -5) p.x = w + 5;
+      if (p.x > w + 5) p.x = -5;
+      if (p.y < -5) p.y = h + 5;
+      if (p.y > h + 5) p.y = -5;
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${p.a * (.5 + stressT * .5)})`;
+      ctx.fill();
+    }
+
+    // Draw connection lines between nearby particles
+    ctx.lineWidth = .5;
+    for (let i = 0; i < particles.length; i++) {
+      for (let j = i + 1; j < particles.length; j++) {
+        const dx = particles[i].x - particles[j].x;
+        const dy = particles[i].y - particles[j].y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < CONNECT_DIST) {
+          const alpha = (1 - dist / CONNECT_DIST) * .12 * (.3 + stressT * .7);
+          ctx.beginPath();
+          ctx.moveTo(particles[i].x, particles[i].y);
+          ctx.lineTo(particles[j].x, particles[j].y);
+          ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${alpha})`;
+          ctx.stroke();
+        }
+      }
+    }
+
+    requestAnimationFrame(tickParticles);
+  }
+  requestAnimationFrame(tickParticles);
+
+  /* ── Counter animation ─────────────────────────────── */
+  function animateCounter(from, to, dur) {
+    const t0 = performance.now();
+    function tick(now) {
+      const p = Math.min((now - t0) / dur, 1);
+      const eased = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+      orbPct.textContent = Math.round(from + (to - from) * eased) + '%';
+      if (p < 1) requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  /* ── Stress transition ─────────────────────────────── */
+  function triggerStress() {
+    isStressed = true;
+    rightHalf.classList.add('stressed');
+    animateCounter(25, 60, 2200);
+    orbStatus.textContent = 'Moderate Stress';
+
+    // Fire ripple burst
+    ['ripple1','ripple2','ripple3'].forEach(id =>
+      document.getElementById(id).classList.add('fire')
+    );
+
+    // Smooth particle transition
+    const t0 = performance.now();
+    function step(now) {
+      stressT = Math.min((now - t0) / 2200, 1);
+      if (stressT < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  /* ── Timeline ──────────────────────────────────────── */
+  const chatArea = document.getElementById('chatArea');
+  const timeline = [
+    { t: 500,  fn() { msgs[0].classList.add('show'); } },
+    { t: 2000, fn() { msgs[1].classList.add('show'); } },
+    { t: 3500, fn() { msgs[2].classList.add('show'); } },
+    { t: 5000, fn() { msgs[3].classList.add('show'); triggerStress(); } },
+    { t: 6500, fn() {
+      bridgePulse1.classList.add('run');
+      setTimeout(() => interpreterCard.classList.add('show'), 450);
+    }},
+    { t: 8000, fn() {
+      bridgePulse2.classList.add('run');
+      setTimeout(() => coachCard.classList.add('show'), 450);
+    }},
+  ];
+
+  let timelineStarted = false;
+
+  function startTimeline() {
+    if (timelineStarted) return;
+    timelineStarted = true;
+    timeline.forEach(e => setTimeout(e.fn, e.t));
+  }
+
+  /* ── Scenario Overlay ───────────────────────────────── */
+  const overlay   = document.getElementById('scenarioOverlay');
+  const beginBtn  = document.getElementById('beginDemoBtn');
+  const scenBadge = document.getElementById('scenarioBadge');
+
+  function dismissOverlay() {
+    overlay.classList.add('hiding');
+    setTimeout(() => overlay.classList.add('hidden'), 460);
+    if (!timelineStarted) startTimeline();
+  }
+
+  function showOverlay() {
+    overlay.classList.remove('hidden');
+    // Force reflow before removing 'hiding' so the fade-in transition plays
+    void overlay.offsetWidth;
+    overlay.classList.remove('hiding');
+  }
+
+  beginBtn.addEventListener('click', dismissOverlay);
+  scenBadge.addEventListener('click', showOverlay);
+
+  // Also allow clicking the backdrop (outside the card) to dismiss
+  overlay.addEventListener('click', function (e) {
+    if (e.target === overlay) dismissOverlay();
+  });
+
+  /* Auto-scroll chat */
+  const obs = new MutationObserver(() => {
+    chatArea.scrollTo({ top: chatArea.scrollHeight, behavior: 'smooth' });
+  });
+  msgs.forEach(m => obs.observe(m, { attributes: true, attributeFilter: ['class'] }));
+
+})();
+</script>
+
+</body>
+</html>

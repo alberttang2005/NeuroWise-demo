@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NeuroWise — Neural Command Center</title>
+<style>
+  /* ───────── Reset & Root ───────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:          #0D1B2A;
+    --glow-blue:   #4472C4;
+    --glow-bright: #4A9EFF;
+    --glow-green:  #4AFF9E;
+    --card-surface: rgba(255,255,255,0.05);
+    --text:        #E0E8F0;
+    --text-muted:  #7A8DA0;
+    --user-bubble: #1B3A5C;
+    --alex-bubble: #1A2332;
+    --border-dim:  rgba(255,255,255,0.08);
+  }
+
+  html, body {
+    width: 100vw; height: 100vh;
+    overflow: hidden;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  /* ───────── Background grid overlay ───────── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(68,114,196,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(68,114,196,0.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Particle canvas */
+  #particles {
+    position: fixed; inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ───────── Top Bar ───────── */
+  .topbar {
+    position: relative; z-index: 2;
+    height: 52px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 28px;
+    background: rgba(13,27,42,0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(68,114,196,0.15);
+  }
+  .topbar-brand {
+    font-size: 18px; font-weight: 700; letter-spacing: 0.5px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .topbar-brand span { font-size: 22px; }
+  .topbar-scenario {
+    font-size: 13px; color: var(--text-muted); letter-spacing: 1.2px; text-transform: uppercase;
+  }
+  .topbar-badge {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px; font-weight: 600; letter-spacing: 1.6px; text-transform: uppercase;
+    color: var(--glow-bright);
+    background: rgba(74,158,255,0.08);
+    border: 1px solid rgba(74,158,255,0.25);
+    border-radius: 6px;
+    padding: 5px 14px;
+  }
+  .pulse-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--glow-bright);
+    animation: pulse-dot 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; box-shadow: 0 0 4px var(--glow-bright); }
+    50%      { opacity: 0.35; box-shadow: 0 0 10px var(--glow-bright); }
+  }
+
+  /* ───────── Main 3-Column Grid ───────── */
+  .main-grid {
+    position: relative; z-index: 1;
+    display: grid;
+    grid-template-columns: 280px 1fr 340px;
+    gap: 20px;
+    height: calc(100vh - 52px);
+    padding: 20px 24px 20px 24px;
+  }
+
+  /* ───────── LEFT — Stress Gauge ───────── */
+  .gauge-col {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    position: relative;
+  }
+  .gauge-wrapper {
+    position: relative;
+    width: 240px; height: 240px;
+    filter: drop-shadow(0 0 28px rgba(68,114,196,0.18));
+    animation: gauge-glow 3s ease-in-out infinite;
+  }
+  @keyframes gauge-glow {
+    0%, 100% { filter: drop-shadow(0 0 28px rgba(68,114,196,0.18)); }
+    50%      { filter: drop-shadow(0 0 44px rgba(68,114,196,0.32)); }
+  }
+  .gauge-svg { width: 100%; height: 100%; }
+
+  .gauge-value {
+    font-size: 52px; font-weight: 700; letter-spacing: -1px;
+    text-align: center; margin-top: 12px;
+    color: #F0C040;
+    text-shadow: 0 0 20px rgba(240,192,64,0.3);
+  }
+  .gauge-label-level {
+    font-size: 14px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase;
+    color: #F0C040; text-align: center; margin-top: 2px;
+  }
+  .gauge-label-sub {
+    font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--text-muted); text-align: center; margin-top: 6px;
+  }
+
+  /* ───────── CENTER — Chat ───────── */
+  .chat-col {
+    display: flex; flex-direction: column;
+    background: var(--card-surface);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border-dim);
+    border-radius: 16px;
+    overflow: hidden;
+    position: relative;
+  }
+  .chat-header {
+    padding: 14px 20px;
+    font-size: 11px; font-weight: 600; letter-spacing: 2.5px; text-transform: uppercase;
+    color: var(--text-muted);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+    text-align: center;
+  }
+  .chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 20px 18px;
+    display: flex; flex-direction: column; gap: 14px;
+    scroll-behavior: smooth;
+  }
+  /* Scrollbar */
+  .chat-messages::-webkit-scrollbar { width: 4px; }
+  .chat-messages::-webkit-scrollbar-track { background: transparent; }
+  .chat-messages::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+
+  .msg {
+    max-width: 82%;
+    padding: 12px 16px;
+    border-radius: 14px;
+    font-size: 14px; line-height: 1.55;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+  }
+  .msg.visible {
+    opacity: 1; transform: translateY(0);
+  }
+  .msg.user {
+    align-self: flex-end;
+    background: var(--user-bubble);
+    border-bottom-right-radius: 4px;
+  }
+  .msg.alex {
+    align-self: flex-start;
+    background: var(--alex-bubble);
+    border-bottom-left-radius: 4px;
+  }
+  .msg-sender {
+    font-size: 10px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 5px;
+  }
+
+  .chat-input-bar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 16px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+  .chat-input-bar input {
+    flex: 1;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 10px;
+    padding: 10px 16px;
+    color: var(--text-muted);
+    font-size: 13px;
+    outline: none;
+  }
+  .chat-input-bar button {
+    background: var(--glow-blue);
+    border: none; border-radius: 10px;
+    padding: 10px 18px;
+    color: #fff; font-size: 13px; font-weight: 600;
+    opacity: 0.4; cursor: not-allowed;
+  }
+
+  /* ───────── RIGHT — Agent Cards ───────── */
+  .agents-col {
+    display: flex; flex-direction: column; gap: 18px;
+    position: relative;
+  }
+
+  .agent-card {
+    flex: 1;
+    border-radius: 16px;
+    padding: 22px 20px;
+    position: relative;
+    overflow: hidden;
+    display: flex; flex-direction: column;
+    /* dim state */
+    background: var(--card-surface);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border-dim);
+    transition: border-color 0.6s ease, box-shadow 0.6s ease;
+  }
+  .agent-card.active-blue {
+    border-color: transparent;
+    box-shadow: 0 0 30px rgba(74,158,255,0.15);
+  }
+  .agent-card.active-green {
+    border-color: transparent;
+    box-shadow: 0 0 30px rgba(74,255,158,0.15);
+  }
+
+  /* Animated gradient border — we use a pseudo-element */
+  .agent-card::before {
+    content: '';
+    position: absolute; inset: -1px;
+    border-radius: 17px;
+    padding: 1.5px;
+    background: transparent;
+    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+    z-index: 0;
+  }
+  .agent-card.active-blue::before {
+    opacity: 1;
+    background: linear-gradient(135deg, #4A9EFF, #1B3A5C, #4A9EFF, #1B3A5C);
+    background-size: 300% 300%;
+    animation: border-flow 3s linear infinite;
+  }
+  .agent-card.active-green::before {
+    opacity: 1;
+    background: linear-gradient(135deg, #4AFF9E, #1A3A2C, #4AFF9E, #1A3A2C);
+    background-size: 300% 300%;
+    animation: border-flow 3s linear infinite;
+  }
+  @keyframes border-flow {
+    0%   { background-position: 0% 0%; }
+    100% { background-position: 300% 300%; }
+  }
+
+  .agent-card > * { position: relative; z-index: 1; }
+
+  .agent-icon {
+    font-size: 26px; margin-bottom: 6px;
+  }
+  .agent-title {
+    font-size: 12px; font-weight: 700; letter-spacing: 2.5px; text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+  .agent-card.active-blue .agent-title { color: var(--glow-bright); }
+  .agent-card.active-green .agent-title { color: var(--glow-green); }
+
+  .agent-waiting {
+    font-size: 13px; color: var(--text-muted); letter-spacing: 1px;
+    animation: blink-wait 1.8s ease-in-out infinite;
+  }
+  @keyframes blink-wait {
+    0%, 100% { opacity: 0.5; }
+    50%      { opacity: 0.2; }
+  }
+
+  .agent-content {
+    font-size: 13.5px; line-height: 1.65;
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+    color: var(--text);
+  }
+  .agent-content.visible {
+    opacity: 1; transform: translateY(0);
+  }
+  .agent-content strong { color: #fff; font-weight: 600; }
+  .agent-content .insight { color: var(--text-muted); display: block; margin-top: 10px; }
+
+  /* ───────── Connection Lines (SVG overlay) ───────── */
+  #connection-svg {
+    position: fixed; inset: 0;
+    z-index: 3;
+    pointer-events: none;
+  }
+  .conn-line {
+    fill: none;
+    stroke-width: 1.5;
+    stroke-dasharray: 6 6;
+    opacity: 0;
+    transition: opacity 0.6s ease;
+  }
+  .conn-line.visible { opacity: 1; }
+  .conn-line.blue  { stroke: var(--glow-bright); }
+  .conn-line.green { stroke: var(--glow-green); }
+
+  /* flowing-dots along path */
+  .conn-line.visible.blue {
+    animation: dash-flow-blue 1.2s linear infinite;
+  }
+  .conn-line.visible.green {
+    animation: dash-flow-green 1.2s linear infinite;
+  }
+  @keyframes dash-flow-blue {
+    to { stroke-dashoffset: -24; }
+  }
+  @keyframes dash-flow-green {
+    to { stroke-dashoffset: -24; }
+  }
+
+  /* Glow filters for lines */
+  .line-glow-blue { flood-color: var(--glow-bright); }
+  .line-glow-green { flood-color: var(--glow-green); }
+
+  /* ───────── Utility ───────── */
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<!-- Particle canvas -->
+<canvas id="particles"></canvas>
+
+<!-- Connection lines SVG overlay -->
+<svg id="connection-svg">
+  <defs>
+    <filter id="glowBlue" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feFlood flood-color="#4A9EFF" flood-opacity="0.6" result="color"/>
+      <feComposite in="color" in2="blur" operator="in" result="glow"/>
+      <feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowGreen" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feFlood flood-color="#4AFF9E" flood-opacity="0.6" result="color"/>
+      <feComposite in="color" in2="blur" operator="in" result="glow"/>
+      <feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <path id="line-interpreter" class="conn-line blue" filter="url(#glowBlue)"/>
+  <path id="line-coach"       class="conn-line green" filter="url(#glowGreen)"/>
+</svg>
+
+<!-- ───────── Top Bar ───────── -->
+<header class="topbar">
+  <div class="topbar-brand"><span>&#129504;</span> NeuroWise</div>
+  <div class="topbar-scenario">Scenario: Friday Dinner Change</div>
+  <div class="topbar-badge"><div class="pulse-dot"></div> Demo Mode</div>
+</header>
+
+<!-- ───────── Main Grid ───────── -->
+<div class="main-grid">
+
+  <!-- LEFT — Gauge -->
+  <div class="gauge-col">
+    <div class="gauge-wrapper">
+      <svg class="gauge-svg" viewBox="0 0 200 140">
+        <defs>
+          <linearGradient id="arcGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%"   stop-color="#38C96A"/>
+            <stop offset="35%"  stop-color="#D4E040"/>
+            <stop offset="65%"  stop-color="#F0A030"/>
+            <stop offset="100%" stop-color="#E84040"/>
+          </linearGradient>
+        </defs>
+        <!-- Background arc -->
+        <path d="M 20 120 A 80 80 0 0 1 180 120"
+              fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="14" stroke-linecap="round"/>
+        <!-- Colored arc (will be clipped by dashoffset) -->
+        <path id="gauge-arc" d="M 20 120 A 80 80 0 0 1 180 120"
+              fill="none" stroke="url(#arcGrad)" stroke-width="14" stroke-linecap="round"
+              stroke-dasharray="251.3" stroke-dashoffset="251.3"/>
+        <!-- Tick marks -->
+        <g stroke="rgba(255,255,255,0.15)" stroke-width="1">
+          <line x1="24" y1="112" x2="32" y2="108"/>
+          <line x1="38" y1="72"  x2="46" y2="76"/>
+          <line x1="70" y1="46"  x2="74" y2="54"/>
+          <line x1="100" y1="38" x2="100" y2="46"/>
+          <line x1="130" y1="46" x2="126" y2="54"/>
+          <line x1="162" y1="72" x2="154" y2="76"/>
+          <line x1="176" y1="112" x2="168" y2="108"/>
+        </g>
+        <!-- Needle -->
+        <g id="gauge-needle" transform="rotate(-90, 100, 120)">
+          <line x1="100" y1="120" x2="100" y2="48" stroke="#F0C040" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="100" cy="120" r="6" fill="#0D1B2A" stroke="#F0C040" stroke-width="2"/>
+        </g>
+      </svg>
+    </div>
+    <div class="gauge-value" id="gauge-pct">0%</div>
+    <div class="gauge-label-level" id="gauge-level">—</div>
+    <div class="gauge-label-sub">Stress Level</div>
+  </div>
+
+  <!-- CENTER — Chat -->
+  <div class="chat-col" id="chat-col">
+    <div class="chat-header">Conversation with Alex</div>
+    <div class="chat-messages" id="chat-messages">
+      <div class="msg user" id="msg1">
+        <div class="msg-sender">You</div>
+        Hey! I'm home. So about dinner tonight... Tony's was closed for repairs, but I picked up Thai food — Pad Thai and curry!
+      </div>
+      <div class="msg alex" id="msg2">
+        <div class="msg-sender">Alex</div>
+        What? No pizza? But it's Friday... we always have pizza on Fridays. I've been thinking about it all day.
+      </div>
+      <div class="msg user" id="msg3">
+        <div class="msg-sender">You</div>
+        I know, I'm sorry about that. But the Thai food is really good — I think you'll love it!
+      </div>
+      <div class="msg alex" id="msg4">
+        <div class="msg-sender">Alex</div>
+        My stomach feels tight just thinking about it. The smell is so strong... it's not pizza. I can't look at it right now.
+      </div>
+    </div>
+    <div class="chat-input-bar">
+      <input type="text" placeholder="Type a response..." disabled/>
+      <button disabled>Send</button>
+    </div>
+  </div>
+
+  <!-- RIGHT — Agents -->
+  <div class="agents-col">
+    <!-- Interpreter -->
+    <div class="agent-card" id="card-interpreter">
+      <div class="agent-icon">&#128269;</div>
+      <div class="agent-title">Interpreter</div>
+      <div class="agent-waiting" id="interp-wait">Waiting...</div>
+      <div class="agent-content" id="interp-content">
+        <strong>Alex's Thought:</strong> "My whole body was ready for pizza. This isn't just about the food — my Friday routine feels broken."
+        <span class="insight"><strong>Insight:</strong> Alex's distress is rooted in the unexpected disruption to a deeply held routine, not a simple food preference.</span>
+      </div>
+    </div>
+    <!-- Coach -->
+    <div class="agent-card" id="card-coach">
+      <div class="agent-icon">&#128161;</div>
+      <div class="agent-title">Coach</div>
+      <div class="agent-waiting" id="coach-wait">Waiting...</div>
+      <div class="agent-content" id="coach-content">
+        <strong>Suggestion:</strong> The smell may be intensifying the stress. Try saying: <em>"I understand this is overwhelming. How about I put the curry in the kitchen so the smell isn't so strong while we talk?"</em>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ═══════════════════════════════════════════
+   PARTICLES — subtle floating dots
+   ═══════════════════════════════════════════ */
+(function(){
+  const canvas = document.getElementById('particles');
+  const ctx = canvas.getContext('2d');
+  let W, H;
+  const dots = [];
+  const COUNT = 60;
+
+  function resize(){ W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+  window.addEventListener('resize', resize);
+  resize();
+
+  for(let i=0;i<COUNT;i++){
+    dots.push({
+      x: Math.random()*W,
+      y: Math.random()*H,
+      r: Math.random()*1.5+0.5,
+      dx: (Math.random()-0.5)*0.25,
+      dy: (Math.random()-0.5)*0.25,
+      o: Math.random()*0.35+0.05
+    });
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    for(const d of dots){
+      d.x += d.dx; d.y += d.dy;
+      if(d.x<0) d.x=W; if(d.x>W) d.x=0;
+      if(d.y<0) d.y=H; if(d.y>H) d.y=0;
+      ctx.beginPath();
+      ctx.arc(d.x,d.y,d.r,0,Math.PI*2);
+      ctx.fillStyle = `rgba(74,158,255,${d.o})`;
+      ctx.fill();
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+/* ═══════════════════════════════════════════
+   TIMELINE — chat messages, gauge, agents
+   ═══════════════════════════════════════════ */
+const schedule = [
+  { t:  500, fn: ()=> show('msg1') },
+  { t: 2000, fn: ()=> show('msg2') },
+  { t: 3500, fn: ()=> show('msg3') },
+  { t: 5000, fn: ()=>{ show('msg4'); animateGauge(); }},
+  { t: 6500, fn: ()=> activateAgent('interpreter') },
+  { t: 8000, fn: ()=> activateAgent('coach') },
+];
+schedule.forEach(s => setTimeout(s.fn, s.t));
+
+function show(id){
+  const el = document.getElementById(id);
+  el.classList.add('visible');
+  // scroll chat to bottom
+  const box = document.getElementById('chat-messages');
+  setTimeout(()=>{ box.scrollTop = box.scrollHeight; }, 60);
+}
+
+/* ═══════════════════════════════════════════
+   GAUGE animation (0 → 60% over ~2s)
+   ═══════════════════════════════════════════ */
+function animateGauge(){
+  const arc      = document.getElementById('gauge-arc');
+  const needle   = document.getElementById('gauge-needle');
+  const pctEl    = document.getElementById('gauge-pct');
+  const lvlEl    = document.getElementById('gauge-level');
+  const totalLen = 251.3;             // arc path length
+  const target   = 0.6;              // 60 %
+  const dur      = 2000;             // ms
+  const start    = performance.now();
+
+  function tick(now){
+    let p = Math.min((now-start)/dur, 1);
+    // ease-out cubic
+    p = 1 - Math.pow(1-p, 3);
+    const val = p * target;
+    // arc
+    arc.setAttribute('stroke-dashoffset', totalLen * (1 - val));
+    // needle: -90° = 0%, +90° = 100%  → range 180°
+    const angle = -90 + val * 180;
+    needle.setAttribute('transform', `rotate(${angle}, 100, 120)`);
+    // text
+    const pctInt = Math.round(val * 100);
+    pctEl.textContent = pctInt + '%';
+    if(pctInt < 30)      lvlEl.textContent = 'LOW';
+    else if(pctInt < 55) lvlEl.textContent = 'MODERATE';
+    else if(pctInt < 80) lvlEl.textContent = 'MODERATE';
+    else                 lvlEl.textContent = 'HIGH';
+
+    if(p < 1) requestAnimationFrame(tick);
+    else { lvlEl.textContent = 'MODERATE'; }
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ═══════════════════════════════════════════
+   AGENT ACTIVATION + Connection Lines
+   ═══════════════════════════════════════════ */
+function activateAgent(which){
+  if(which === 'interpreter'){
+    const card = document.getElementById('card-interpreter');
+    card.classList.add('active-blue');
+    document.getElementById('interp-wait').style.display = 'none';
+    const content = document.getElementById('interp-content');
+    content.style.display = 'block';
+    setTimeout(()=> content.classList.add('visible'), 30);
+    drawConnection('interpreter');
+  } else {
+    const card = document.getElementById('card-coach');
+    card.classList.add('active-green');
+    document.getElementById('coach-wait').style.display = 'none';
+    const content = document.getElementById('coach-content');
+    content.style.display = 'block';
+    setTimeout(()=> content.classList.add('visible'), 30);
+    drawConnection('coach');
+  }
+}
+
+/* Draw animated connection line from chat edge to agent card */
+function drawConnection(which){
+  const chatEl = document.getElementById('chat-col');
+  const cardEl = (which === 'interpreter')
+    ? document.getElementById('card-interpreter')
+    : document.getElementById('card-coach');
+  const lineEl = (which === 'interpreter')
+    ? document.getElementById('line-interpreter')
+    : document.getElementById('line-coach');
+
+  const chatRect = chatEl.getBoundingClientRect();
+  const cardRect = cardEl.getBoundingClientRect();
+
+  const x1 = chatRect.right;
+  const y1 = cardRect.top + cardRect.height / 2;
+  const x2 = cardRect.left;
+  const y2 = y1;
+
+  // gentle S-curve
+  const cx1 = x1 + (x2 - x1) * 0.4;
+  const cx2 = x1 + (x2 - x1) * 0.6;
+  lineEl.setAttribute('d', `M ${x1} ${y1} C ${cx1} ${y1}, ${cx2} ${y2}, ${x2} ${y2}`);
+  lineEl.classList.add('visible');
+}
+
+/* Redraw lines on resize */
+window.addEventListener('resize', ()=>{
+  if(document.getElementById('card-interpreter').classList.contains('active-blue'))
+    drawConnection('interpreter');
+  if(document.getElementById('card-coach').classList.contains('active-green'))
+    drawConnection('coach');
+});
+</script>
+</body>
+</html>

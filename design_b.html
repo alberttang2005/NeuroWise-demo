@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NeuroWise — Empathy Lens Demo</title>
+<style>
+  /* ── Reset & Root ───────────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:          #F8FAFC;
+    --surface:     rgba(255,255,255,0.70);
+    --surface-solid: #FFFFFF;
+    --primary:     #4472C4;
+    --accent:      #E8913A;
+    --interpreter: #3B82F6;
+    --coach:       #10B981;
+    --stress-low:  #4472C4;
+    --stress-mid:  #F59E0B;
+    --stress-high: #EF4444;
+    --text:        #1E293B;
+    --text-muted:  #94A3B8;
+    --border:      rgba(0,0,0,0.06);
+    --radius:      16px;
+    --radius-sm:   10px;
+    --shadow:      0 4px 24px rgba(0,0,0,0.06);
+    --shadow-lg:   0 8px 40px rgba(0,0,0,0.10);
+    --blur:        blur(20px);
+    --font: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  html, body {
+    height: 100%; width: 100%;
+    overflow: hidden;
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── Page Shell ─────────────────────────────────────────────── */
+  .page {
+    display: flex; flex-direction: column;
+    height: 100vh; width: 100vw;
+  }
+
+  /* ── Navigation ─────────────────────────────────────────────── */
+  .nav {
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 56px;
+    padding: 0 28px;
+    background: var(--surface-solid);
+    border-bottom: 1px solid var(--border);
+    z-index: 10;
+  }
+  .nav-brand {
+    font-size: 20px; font-weight: 700;
+    display: flex; align-items: center; gap: 6px;
+    color: var(--text);
+    letter-spacing: -0.3px;
+  }
+  .nav-brand span { color: var(--accent); }
+  .nav-links { display: flex; gap: 8px; }
+  .nav-btn {
+    padding: 7px 18px;
+    border-radius: 8px;
+    font-size: 13.5px; font-weight: 500;
+    cursor: default;
+    border: none;
+    font-family: var(--font);
+    transition: background 0.2s, box-shadow 0.2s;
+  }
+  .nav-btn.ghost  { background: transparent; color: var(--text-muted); }
+  .nav-btn.filled { background: var(--primary); color: #fff; box-shadow: 0 2px 8px rgba(68,114,196,0.25); }
+
+  /* ── Stress Strip ───────────────────────────────────────────── */
+  .stress-strip-wrap {
+    flex-shrink: 0;
+    position: relative;
+    height: 8px;
+    background: #E2E8F0;
+    overflow: visible;
+  }
+  .stress-strip {
+    height: 100%; width: 100%;
+    background: linear-gradient(90deg, var(--stress-low) 0%, var(--stress-low) 100%);
+    transition: background 2.5s ease;
+  }
+  .stress-strip.active {
+    background: linear-gradient(90deg, var(--stress-low) 0%, var(--stress-mid) 60%, var(--stress-mid) 100%);
+  }
+  .stress-strip-glow {
+    position: absolute; bottom: -6px; left: 0; right: 0;
+    height: 10px;
+    background: linear-gradient(90deg, rgba(68,114,196,0.0) 0%, rgba(245,158,11,0.0) 60%);
+    filter: blur(6px);
+    transition: background 2.5s ease;
+    pointer-events: none;
+  }
+  .stress-strip-glow.active {
+    background: linear-gradient(90deg, rgba(68,114,196,0.15) 0%, rgba(245,158,11,0.25) 60%);
+  }
+
+  /* ── Main Layout ────────────────────────────────────────────── */
+  .main {
+    flex: 1; min-height: 0;
+    display: grid;
+    grid-template-columns: 60fr 40fr;
+    gap: 20px;
+    padding: 20px 24px 20px 24px;
+  }
+
+  /* ── Glass Card Base ────────────────────────────────────────── */
+  .glass {
+    background: var(--surface);
+    backdrop-filter: var(--blur);
+    -webkit-backdrop-filter: var(--blur);
+    border-radius: var(--radius);
+    border: 1px solid rgba(255,255,255,0.60);
+    box-shadow: var(--shadow);
+    transition: box-shadow 0.3s, transform 0.3s;
+  }
+  .glass:hover {
+    box-shadow: var(--shadow-lg);
+    transform: translateY(-1px);
+  }
+
+  /* ── Chat Panel ─────────────────────────────────────────────── */
+  .chat-panel {
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .chat-header {
+    flex-shrink: 0;
+    display: flex; align-items: center; gap: 10px;
+    padding: 16px 22px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 600; font-size: 15px;
+  }
+  .chat-header-icon {
+    width: 30px; height: 30px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--primary), #6B9AE8);
+    display: flex; align-items: center; justify-content: center;
+    color: #fff; font-size: 14px;
+  }
+  .chat-messages {
+    flex: 1; min-height: 0;
+    overflow-y: auto;
+    padding: 20px 22px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .chat-messages::-webkit-scrollbar { width: 4px; }
+  .chat-messages::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+
+  /* Message rows */
+  .msg-row {
+    display: flex; gap: 10px;
+    align-items: flex-end;
+    opacity: 0; transform: translateY(18px);
+    transition: opacity 0.5s ease, transform 0.5s ease;
+  }
+  .msg-row.visible { opacity: 1; transform: translateY(0); }
+  .msg-row.user   { flex-direction: row-reverse; }
+
+  /* Avatars */
+  .avatar {
+    flex-shrink: 0;
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 700;
+    color: #fff;
+  }
+  .avatar.alex { background: linear-gradient(135deg, #94A3B8, #64748B); }
+  .avatar.user { background: linear-gradient(135deg, var(--primary), #6B9AE8); }
+  .avatar.user svg { width: 16px; height: 16px; fill: #fff; }
+
+  /* Bubbles */
+  .bubble {
+    max-width: 78%;
+    padding: 11px 16px;
+    border-radius: 16px;
+    font-size: 14px; line-height: 1.55;
+    letter-spacing: -0.1px;
+  }
+  .msg-row.alex .bubble {
+    background: #F1F5F9;
+    color: var(--text);
+    border-bottom-left-radius: 4px;
+  }
+  .msg-row.user .bubble {
+    background: linear-gradient(135deg, #E0ECFF, #D4E4FF);
+    color: var(--text);
+    border-bottom-right-radius: 4px;
+  }
+
+  /* Input bar */
+  .chat-input {
+    flex-shrink: 0;
+    display: flex; align-items: center; gap: 10px;
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+  }
+  .chat-input input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    font-size: 13.5px; font-family: var(--font);
+    background: #F8FAFC;
+    color: var(--text-muted);
+    outline: none;
+  }
+  .chat-input button {
+    width: 36px; height: 36px;
+    border-radius: 10px;
+    border: none;
+    background: var(--primary);
+    color: #fff;
+    font-size: 16px;
+    cursor: default;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0.5;
+  }
+
+  /* ── Agent Panel ────────────────────────────────────────────── */
+  .agent-panel {
+    display: flex; flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+    padding-right: 2px;
+    transition: background 3s ease;
+    border-radius: var(--radius);
+  }
+  .agent-panel::-webkit-scrollbar { width: 4px; }
+  .agent-panel::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 4px; }
+
+  /* ── Agent Cards ────────────────────────────────────────────── */
+  .agent-card {
+    flex-shrink: 0;
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+    transition: opacity 0.5s ease, transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1),
+                box-shadow 0.3s, border-color 0.4s;
+  }
+  .agent-card.visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  .agent-card:hover {
+    box-shadow: var(--shadow-lg);
+    transform: translateY(-2px) scale(1);
+  }
+
+  .agent-card .card-icon {
+    font-size: 18px;
+  }
+  .agent-card .card-header {
+    display: flex; align-items: center; gap: 8px;
+    margin-bottom: 12px;
+  }
+  .agent-card .card-title {
+    font-size: 14px; font-weight: 700;
+    letter-spacing: -0.2px;
+  }
+
+  /* Accent borders */
+  .agent-card.stress     { border-left: 3.5px solid var(--stress-mid); }
+  .agent-card.interpreter { border-left: 3.5px solid var(--interpreter); }
+  .agent-card.coach       { border-left: 3.5px solid var(--coach); }
+
+  /* ── Stress Card Specifics ──────────────────────────────────── */
+  .stress-big {
+    display: flex; align-items: baseline; gap: 8px;
+    margin-bottom: 10px;
+  }
+  .stress-pct {
+    font-size: 38px; font-weight: 800;
+    letter-spacing: -1.5px;
+    color: var(--stress-mid);
+    animation: none;
+  }
+  .stress-pct.pulse {
+    animation: pulsePct 2s ease-in-out infinite;
+  }
+  @keyframes pulsePct {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.72; }
+  }
+  .stress-label {
+    font-size: 14px; font-weight: 600;
+    color: var(--stress-mid);
+    opacity: 0.85;
+  }
+  .stress-bar-track {
+    width: 100%; height: 8px;
+    background: #E2E8F0;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .stress-bar-fill {
+    height: 100%; width: 0%;
+    border-radius: 8px;
+    background: linear-gradient(90deg, var(--stress-low), var(--stress-mid));
+    transition: width 2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  /* ── Interpreter / Coach Card Content ───────────────────────── */
+  .agent-placeholder {
+    font-size: 13px;
+    color: var(--text-muted);
+    font-style: italic;
+    padding: 6px 0;
+  }
+  .agent-content {
+    display: none;
+    font-size: 13.5px; line-height: 1.6;
+    color: var(--text);
+  }
+  .agent-content.show { display: block; }
+
+  .agent-content strong {
+    font-weight: 650;
+  }
+  .agent-content .thought-label { color: var(--interpreter); }
+  .agent-content .insight-label { color: var(--interpreter); }
+  .agent-content .suggest-label { color: var(--coach); }
+
+  .agent-content p + p { margin-top: 10px; }
+
+  .agent-content .quote {
+    background: rgba(59,130,246,0.06);
+    border-left: 3px solid var(--interpreter);
+    border-radius: 0 6px 6px 0;
+    padding: 8px 12px;
+    margin: 8px 0;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #334155;
+  }
+  .agent-content .suggestion-box {
+    background: rgba(16,185,129,0.06);
+    border-left: 3px solid var(--coach);
+    border-radius: 0 6px 6px 0;
+    padding: 8px 12px;
+    margin: 8px 0;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #334155;
+  }
+  .suggestion-box em {
+    font-style: italic;
+    color: #065F46;
+  }
+
+  /* Ring pulse on activation */
+  .agent-card .ring {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius);
+    pointer-events: none;
+    opacity: 0;
+  }
+  .agent-card.interpreter .ring {
+    box-shadow: inset 0 0 0 2px var(--interpreter);
+  }
+  .agent-card.coach .ring {
+    box-shadow: inset 0 0 0 2px var(--coach);
+  }
+  .ring.pulse {
+    animation: ringPulse 0.8s ease-out forwards;
+  }
+  @keyframes ringPulse {
+    0%   { opacity: 0.7; transform: scale(1); }
+    100% { opacity: 0;   transform: scale(1.02); }
+  }
+
+  /* ── Agent panel background tint ────────────────────────────── */
+  .agent-panel.warm {
+    background: linear-gradient(180deg, rgba(68,114,196,0.03) 0%, rgba(245,158,11,0.05) 100%);
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- ─── Nav ─────────────────────────────────────────────────── -->
+  <nav class="nav">
+    <div class="nav-brand">&#129504; Neuro<span>Wise</span></div>
+    <div class="nav-links">
+      <button class="nav-btn ghost">About</button>
+      <button class="nav-btn filled">Try Demo</button>
+    </div>
+  </nav>
+
+  <!-- ─── Stress Strip ────────────────────────────────────────── -->
+  <div class="stress-strip-wrap">
+    <div class="stress-strip" id="stressStrip"></div>
+    <div class="stress-strip-glow" id="stressGlow"></div>
+  </div>
+
+  <!-- ─── Main ────────────────────────────────────────────────── -->
+  <div class="main">
+
+    <!-- Chat -->
+    <div class="chat-panel glass">
+      <div class="chat-header">
+        <div class="chat-header-icon">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor"><path d="M2 5a2 2 0 012-2h12a2 2 0 012 2v7a2 2 0 01-2 2H6l-4 4V5z"/></svg>
+        </div>
+        Conversation with Alex
+      </div>
+
+      <div class="chat-messages" id="chatMessages">
+
+        <!-- Msg 1: User -->
+        <div class="msg-row user" data-delay="500">
+          <div class="avatar user">
+            <svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>
+          </div>
+          <div class="bubble">Hey! I'm home. So about dinner tonight... Tony's was closed for repairs, but I picked up Thai food&nbsp;&mdash; Pad Thai and curry!</div>
+        </div>
+
+        <!-- Msg 2: Alex -->
+        <div class="msg-row alex" data-delay="2000">
+          <div class="avatar alex">A</div>
+          <div class="bubble">What? No pizza? But it's Friday... we always have pizza on Fridays. I've been thinking about it all day.</div>
+        </div>
+
+        <!-- Msg 3: User -->
+        <div class="msg-row user" data-delay="3500">
+          <div class="avatar user">
+            <svg viewBox="0 0 24 24"><path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/></svg>
+          </div>
+          <div class="bubble">I know, I'm sorry about that. But the Thai food is really good&nbsp;&mdash; I think you'll love it!</div>
+        </div>
+
+        <!-- Msg 4: Alex -->
+        <div class="msg-row alex" data-delay="5000">
+          <div class="avatar alex">A</div>
+          <div class="bubble">My stomach feels tight just thinking about it. The smell is so strong... it's not pizza. I can't look at it right now.</div>
+        </div>
+
+      </div>
+
+      <div class="chat-input">
+        <input type="text" placeholder="Type a message..." disabled>
+        <button disabled>
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor"><path d="M2.94 17.06a1 1 0 001.42 0L10 11.42l5.64 5.64a1 1 0 001.42-1.42L11.42 10l5.64-5.64a1 1 0 00-1.42-1.42L10 8.58 4.36 2.94a1 1 0 00-1.42 1.42L8.58 10l-5.64 5.64a1 1 0 000 1.42z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Agent Panel -->
+    <div class="agent-panel" id="agentPanel">
+
+      <!-- Stress Card -->
+      <div class="agent-card glass stress" id="stressCard" data-delay="5000">
+        <div class="card-header">
+          <span class="card-icon">&#128202;</span>
+          <span class="card-title">Stress Level</span>
+        </div>
+        <div class="stress-big">
+          <span class="stress-pct" id="stressPct">0%</span>
+          <span class="stress-label" id="stressLabelText">&mdash;</span>
+        </div>
+        <div class="stress-bar-track">
+          <div class="stress-bar-fill" id="stressBar"></div>
+        </div>
+      </div>
+
+      <!-- Interpreter Card -->
+      <div class="agent-card glass interpreter" id="interpreterCard" data-delay="6500">
+        <div class="ring" id="interpreterRing"></div>
+        <div class="card-header">
+          <span class="card-icon">&#128269;</span>
+          <span class="card-title">Interpreter</span>
+        </div>
+        <div class="agent-placeholder" id="interpreterPlaceholder">Interpreter will appear when needed</div>
+        <div class="agent-content" id="interpreterContent">
+          <div class="quote">
+            <p><strong class="thought-label">Alex's Thought:</strong> "My whole body was ready for pizza. This isn't just about the food&nbsp;&mdash; my Friday routine feels broken."</p>
+          </div>
+          <p><strong class="insight-label">Insight:</strong> Alex's distress is rooted in the unexpected disruption to a deeply held routine, not a simple food preference.</p>
+        </div>
+      </div>
+
+      <!-- Coach Card -->
+      <div class="agent-card glass coach" id="coachCard" data-delay="8000">
+        <div class="ring" id="coachRing"></div>
+        <div class="card-header">
+          <span class="card-icon">&#128161;</span>
+          <span class="card-title">Coach</span>
+        </div>
+        <div class="agent-placeholder" id="coachPlaceholder">Coach will appear when needed</div>
+        <div class="agent-content" id="coachContent">
+          <div class="suggestion-box">
+            <p><strong class="suggest-label">Suggestion:</strong> The smell may be intensifying the stress. Try saying:</p>
+            <p><em>"I understand this is overwhelming. How about I put the curry in the kitchen so the smell isn't so strong while we talk?"</em></p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ── Helpers ─────────────────────────────────────────────── */
+  const $ = (sel) => document.querySelector(sel);
+  const $$ = (sel) => [...document.querySelectorAll(sel)];
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+  /* ── Chat messages ───────────────────────────────────────── */
+  const msgs = $$('.msg-row');
+  msgs.forEach((el) => {
+    const delay = parseInt(el.dataset.delay, 10) || 0;
+    setTimeout(() => {
+      el.classList.add('visible');
+      /* Scroll chat to bottom */
+      const chatBox = $('#chatMessages');
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }, delay);
+  });
+
+  /* ── Agent cards ─────────────────────────────────────────── */
+  const cards = $$('.agent-card');
+  cards.forEach((el) => {
+    const delay = parseInt(el.dataset.delay, 10) || 0;
+    setTimeout(() => el.classList.add('visible'), delay);
+  });
+
+  /* ── Stress card animation ───────────────────────────────── */
+  setTimeout(() => {
+    /* Animate percentage counter */
+    const pctEl = $('#stressPct');
+    const labelEl = $('#stressLabelText');
+    const barEl = $('#stressBar');
+    let current = 0;
+    const target = 60;
+    const step = () => {
+      current += 1;
+      pctEl.textContent = current + '%';
+      if (current < target) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+
+    labelEl.textContent = 'Moderate';
+    barEl.style.width = '60%';
+    pctEl.classList.add('pulse');
+
+    /* Stress strip shifts */
+    $('#stressStrip').classList.add('active');
+    $('#stressGlow').classList.add('active');
+
+    /* Agent panel warm tint */
+    $('#agentPanel').classList.add('warm');
+  }, 5000);
+
+  /* ── Interpreter activation ──────────────────────────────── */
+  setTimeout(() => {
+    $('#interpreterPlaceholder').style.display = 'none';
+    $('#interpreterContent').classList.add('show');
+    $('#interpreterRing').classList.add('pulse');
+  }, 6500);
+
+  /* ── Coach activation ────────────────────────────────────── */
+  setTimeout(() => {
+    $('#coachPlaceholder').style.display = 'none';
+    $('#coachContent').classList.add('show');
+    $('#coachRing').classList.add('pulse');
+  }, 8000);
+
+})();
+</script>
+</body>
+</html>
